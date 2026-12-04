@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from features import build_model_frame
-from risk_rules import label_risk, score_transaction
+from risk_rules import label_risk, needs_review, score_transaction
 
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -24,6 +24,9 @@ def score_transactions(transactions: pd.DataFrame, accounts: pd.DataFrame) -> pd
         lambda row: score_transaction(row.to_dict()), axis=1
     )
     model_frame["risk_label"] = model_frame["risk_score"].apply(label_risk)
+    model_frame["needs_review"] = model_frame.apply(
+        lambda row: needs_review(row.to_dict()), axis=1
+    )
     return model_frame
 
 
@@ -70,6 +73,7 @@ def main() -> None:
                 "prior_chargebacks",
                 "risk_score",
                 "risk_label",
+                "needs_review",
             ]
         ]
         .sort_values(["risk_score", "amount_usd"], ascending=[False, False])
@@ -79,6 +83,9 @@ def main() -> None:
 
     print("\nRisk summary\n")
     print(summarize_results(scored, chargebacks).to_string(index=False))
+
+    flagged = int(scored["needs_review"].sum())
+    print(f"\nTransactions flagged for review (missing data): {flagged}")
 
 
 if __name__ == "__main__":
